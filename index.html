@@ -263,7 +263,7 @@ button.row>span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:
   .page{padding:22px max(48px,calc((100% - 1080px)/2)) 40px;scrollbar-width:thin;scrollbar-color:#ffffff26 transparent}
   .home{padding:14px max(40px,calc((100% - 1360px)/2)) 12px}
   .head2 span{font-size:20px}.head2 b{font-size:clamp(46px,8vh,72px)}
-  .table{width:min(100%,calc((100dvh - 478px)*var(--k,3.9)));min-width:640px;container-type:inline-size}
+  .table{width:min(100%,calc((100dvh - 494px)*var(--k,3.9)));min-width:640px;container-type:inline-size}
   .table button{}.table button span{font-size:clamp(13px,1.75cqw,19px)}
   .worth{font-size:16px;margin:30px 0 12px}
   .flow{width:min(100%,660px);margin:0 auto;gap:14px}
@@ -602,6 +602,61 @@ function pilas(box){
     const run=t=>{const p=CALMA?1:Math.min(1,(t-t0)/550),e=1-Math.pow(1-p,3);el.textContent=money(a+(f.v-a)*Math.max(0,e));if(p<1)tick=requestAnimationFrame(run)};run(t0);go()},roll(){},resize:go};
 }
 
+/* ---------- Sonidos: fichas y cartas, hechos con código. Se escogieron en diseño/sonidos ---------- */
+const son=(()=>{
+  let x,s,rui,on=true,dormir;try{on=localStorage.getItem('tracker-sonido')!=='no'}catch{}
+  const caida=(t,g,d,sube=.001)=>{const v=x.createGain();v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(g,t+sube);v.gain.exponentialRampToValueAtTime(.0001,t+sube+d);return v};
+  const ruido=()=>{const n=x.createBufferSource();n.buffer=rui;return n};
+  /* Cerámica: tonos que no son múltiplos entre sí, más un chasquido */
+  const golpe=(o,t,f,g,d)=>{
+    [[1,1,1],[1.52,.6,.7],[2.31,.42,.5],[3.17,.22,.35]].forEach(([k,a,c])=>{const w=x.createOscillator();w.frequency.value=f*k;w.connect(caida(t,g*a*.5,d*c)).connect(o);w.start(t);w.stop(t+d+.05)});
+    const n=ruido(),b=x.createBiquadFilter();b.type='highpass';b.frequency.value=3200;n.connect(b).connect(caida(t,g*.7,.012)).connect(o);n.start(t,.1);n.stop(t+.05)};
+  const cae=(o,t,k,g)=>{golpe(o,t,2350*k,g,.06);golpe(o,t+.034,2620*k,g*.45,.045);golpe(o,t+.055,2810*k,g*.2,.035)};
+  const carta=(o,t,{de=900,a=3800,d=.2,g=.22,lado=0}={})=>{
+    const n=ruido(),f=x.createBiquadFilter(),v=x.createGain(),q=x.createStereoPanner();f.type='bandpass';f.Q.value=.9;f.frequency.setValueAtTime(de,t);f.frequency.exponentialRampToValueAtTime(a,t+d);
+    v.gain.setValueAtTime(.0001,t);v.gain.exponentialRampToValueAtTime(g,t+d*.45);v.gain.exponentialRampToValueAtTime(.0001,t+d);q.pan.setValueAtTime(lado,t);q.pan.linearRampToValueAtTime(-lado,t+d);n.connect(f).connect(v).connect(q).connect(o);n.start(t,.2);n.stop(t+d+.02)};
+  const grave=(o,t,g)=>{const w=x.createOscillator();w.frequency.setValueAtTime(150,t);w.frequency.exponentialRampToValueAtTime(62,t+.12);w.connect(caida(t,g,.16,.003)).connect(o);w.start(t);w.stop(t+.25)};
+  /* [volumen, sonido] */
+  const S={
+    tecla:[3.75,(o,t)=>golpe(o,t,1750,.13,.028)],
+    boton:[2.5,(o,t)=>golpe(o,t,2300,.24,.05)],
+    deslizar:[2.86,(o,t,l)=>carta(o,t,{lado:.5*(l||1)})],
+    menu:[.9,(o,t)=>{carta(o,t,{de:700,a:3200,g:.16});golpe(o,t+.17,2300,.16,.05)}],
+    pila:[2.4,(o,t)=>cae(o,t,1.05,.24)],
+    gasto:[1.41,(o,t)=>{cae(o,t,1,.32);cae(o,t+.13,.93,.2)}],
+    entrada:[1.31,(o,t)=>{for(let i=0;i<7;i++)cae(o,t+i*.062,.86+i*.05,.15+i*.015)}],
+    borrar:[1.07,(o,t)=>{carta(o,t,{de:2800,a:600,d:.22,g:.2});grave(o,t+.17,.3)}]
+  };
+  function listo(){ // los teléfonos solo dejan sonar después de un toque
+    if(!on)return;
+    try{
+      if(!x){
+        /* ambient: respeta el modo silencio y no corta tu música */
+        if(navigator.audioSession)navigator.audioSession.type='ambient';
+        x=new(window.AudioContext||window.webkitAudioContext)();const n=x.sampleRate;rui=x.createBuffer(1,n*1.2,n);const d=rui.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+        const c=x.createDynamicsCompressor(),v=x.createConvolver(),m=x.createGain(),b=x.createBuffer(2,Math.round(n*.7),n);for(let k=0;k<2;k++){const e=b.getChannelData(k);for(let i=0;i<e.length;i++)e[i]=(Math.random()*2-1)*Math.pow(1-i/e.length,3.2)}
+        v.buffer=b;m.gain.value=.16;c.threshold.value=-10;s=x.createGain();s.gain.value=.7;s.connect(c);s.connect(v).connect(m).connect(c);c.connect(x.destination);
+      }
+      if(x.state!=='running')x.resume().catch(()=>{});
+      clearTimeout(dormir);dormir=setTimeout(()=>x.suspend().catch(()=>{}),15000); // sin uso no gasta batería
+    }catch{on=false}
+  }
+  function son(e,espera=0,l){
+    son.ultimo=e;if(!on)return;listo();if(!x)return;const pide=performance.now();
+    const ya=()=>{if(performance.now()-pide>400)return;const g=x.createGain();g.gain.value=S[e][0];g.connect(s);S[e][1](g,x.currentTime+.005+espera,l)};
+    x.state==='running'?ya():x.resume().then(ya,()=>{});
+  }
+  son.on=()=>on;son.pon=v=>{on=v;try{localStorage.setItem('tracker-sonido',v?'si':'no')}catch{}if(v)son('pila');else if(x)x.suspend().catch(()=>{})};
+  ['pointerup','touchend','keydown'].forEach(e=>document.addEventListener(e,listo,{passive:true,capture:true}));
+  /* Un solo lugar decide qué suena al tocar */
+  document.addEventListener('click',e=>{
+    const b=e.target.closest('button');if(!b){if(e.target.matches('.sw')&&!e.target.dataset.z3)son('boton');return}
+    if(b.dataset.n)return; // los números suenan en key()
+    son(b.dataset.s?'pila':b.matches('.del')&&b.textContent!=='Borrar'?'borrar':b.matches('.add,[data-ed],[data-a=abrir],[data-a=ajustes],[data-a=ver],[data-z=hoja]')?'menu':'boton');
+  },true);
+  return son;
+})();
+
 /* ---------- Pantallas ---------- */
 let scene;
 /* Fichas del mes: las tuyas, más las que ya no usas si ese mes tuvieron gastos */
@@ -658,8 +713,9 @@ $('.name').onclick=()=>go(2);
 /* Deslizar entre pantallas: dedo, trackpad, mouse o flechas */
 const pages=$('.pages');let cur=1;
 const go=(i,b)=>pages.scrollTo({left:i*pages.clientWidth,behavior:b||(CALMA?'auto':'smooth')});
-const mark=()=>{const p=pages.scrollLeft/(pages.clientWidth||1)-1;cur=Math.round(p)+1;$('.ask').classList.toggle('off',cur!==1);$$('[data-p]').forEach(b=>b.setAttribute('aria-current',+b.dataset.p===cur));if(!CALMA){$('.bg i').style.transform=`translateX(${-p*34}px)`;$('.bg i').style.opacity=1-.6*Math.min(1,Math.abs(p));$('.roll').style.transform=`rotate(${p*120}deg)`;scene?.roll(p)}};
-pages.addEventListener('scroll',mark,{passive:true});addEventListener('resize',()=>{go(cur,'auto');scene?.resize()});
+let ajuste=0; // al cambiar el tamaño de la ventana no suena
+const mark=()=>{const p=pages.scrollLeft/(pages.clientWidth||1)-1,era=cur;cur=Math.round(p)+1;if(cur!==era&&scene&&Date.now()-ajuste>400)son('deslizar',0,cur>era?1:-1);$('.ask').classList.toggle('off',cur!==1);$$('[data-p]').forEach(b=>b.setAttribute('aria-current',+b.dataset.p===cur));if(!CALMA){$('.bg i').style.transform=`translateX(${-p*34}px)`;$('.bg i').style.opacity=1-.6*Math.min(1,Math.abs(p));$('.roll').style.transform=`rotate(${p*120}deg)`;scene?.roll(p)}};
+pages.addEventListener('scroll',mark,{passive:true});addEventListener('resize',()=>{ajuste=Date.now();go(cur,'auto');scene?.resize()});
 $$('[data-p]').forEach(b=>b.onclick=()=>go(cur===+b.dataset.p?1:+b.dataset.p));
 let dr=null;
 pages.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button===0)dr={x:e.clientX,l:pages.scrollLeft,c:cur,m:0}});
@@ -684,7 +740,7 @@ function show(){
   $('.who').innerHTML=(g?[[0,'Yo'],[.5,'Mitad'],[1,esc(Y())],['x','Otra parte']]:[[1,'De '+esc(y())],[0,'De otra parte']]).map(([k,t])=>`<button data-w="${k}" aria-pressed="${k===who}">${t}</button>`).join('');
   if(g&&who==='x'){if(!$('.part input'))$('.part').innerHTML=`<input type="range" min="5" max="95" step="5" value="${pct}" aria-label="Porcentaje que paga la otra persona"><span></span>`;$('.part span').textContent=partTxt()}else $('.part').textContent=g?partTxt():who?'Cuenta para su saldo':'Cuenta solo para ti';
 }
-const key=k=>{val=k==='x'?val.slice(0,-1):(val+k).replace(/^0+/,'').slice(0,8);show()};
+const key=k=>{son('tecla');val=k==='x'?val.slice(0,-1):(val+k).replace(/^0+/,'').slice(0,8);show()};
 const otroDia=()=>date.classList.toggle('otra',date.value!==HOY);date.addEventListener('input',otroDia);
 function abrirHoja(x){
   ed=null;date.max=HOY;const del=$('.del');del.hidden=!x;del.textContent='Borrar';
@@ -709,6 +765,7 @@ $('.save').onclick=()=>{
   const g=kind==='g',f=date.value||HOY,x={id:ed?ed.x.id:nid(),c:g?cat:null,v:+val,t:note.value.trim(),f,m:share()},nuevo=!ed;
   dlg.close();poner(x);mes=f.slice(0,7);
   if(!nuevo){sel=null;draw();return}
+  son(g?'gasto':'entrada',g?(CALMA?.05:.56):.1); // el golpe coincide con la ficha que cae
   sel=g?cat:null;go(1);draw(3,g?cat:undefined);clearTimeout(back);const c=cat;if(g)back=setTimeout(()=>{if(sel===c)pick(null)},3200);
 };
 
@@ -804,10 +861,11 @@ function pintaPrefs(){
   <div class="sug"><button class="crear" data-z="crear" ${lleno?'disabled':''}>Crear otra</button>${ideas.map(n=>`<button data-idea="${n}" ${lleno?'disabled':''}>${n}</button>`).join('')}</div>
   <h2>Gastos compartidos</h2><label class="tog"><span>Comparto gastos con alguien<small>Marcas qué parte paga y le armas su cuenta</small></span><input type="checkbox" role="switch" class="sw" data-z2="per" ${B.per.on?'checked':''}></label>
   ${B.per.on?`<label class="nom">¿Con quién?<input id="pquien" value="${esc(B.per.n)}" maxlength="18" placeholder="Mamá, Santiago, mi pareja…" autocomplete="off"></label>`:''}
+  <h2>Sonidos</h2><label class="tog"><span>Sonidos de fichas y cartas<small>Solo en este equipo</small></span><input type="checkbox" role="switch" class="sw" data-z3="son" ${son.on()?'checked':''}></label>
   <h2>Tu hoja</h2><button class="plain" data-z="hoja">${D.url?'Conectada. Ver conexión':'Conectar con Google Sheets'}</button>`;
 }
 pf.addEventListener('input',e=>{const t=e.target;if(t.dataset.fn)B.cats[t.dataset.fn].n=t.value;if(t.id==='pquien')B.per.n=t.value;pm2()});
-pf.addEventListener('change',e=>{if(e.target.dataset.z2){B.per.on=e.target.checked;pintaPrefs();if(B.per.on)$('#pquien').focus();else $('[data-z2]').focus()}});
+pf.addEventListener('change',e=>{if(e.target.dataset.z3)son.pon(e.target.checked);if(e.target.dataset.z2){B.per.on=e.target.checked;pintaPrefs();if(B.per.on)$('#pquien').focus();else $('[data-z2]').focus()}});
 pf.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();e.target.blur()}});
 pf.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const z=b.dataset;
