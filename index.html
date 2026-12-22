@@ -132,6 +132,8 @@ h2{font-weight:400;font-size:19px;margin:32px 0 6px}
 dialog{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;border:0;background:linear-gradient(var(--techo) 3px,#08070a 150px);color:inherit;padding:0}
 dialog::backdrop{background:none}
 .sheet{height:100%;overflow-y:auto;scrollbar-width:none;display:flex;flex-direction:column;padding:calc(var(--tope) + 4px) 24px max(18px,env(safe-area-inset-bottom))}
+dialog.tira{border-top-left-radius:26px;border-top-right-radius:26px;box-shadow:0 -1px 0 #ffffff1f} /* mientras se baja con el dedo */
+html:has(dialog.tira){overflow:hidden} /* lo que baja no alarga la página */
 dialog[open]{animation:up .7s cubic-bezier(.3,.6,.2,1)}
 @keyframes up{from{clip-path:circle(44px at 50% calc(100% - 64px))}to{clip-path:circle(140% at 50% calc(100% - 64px))}}
 .head{display:flex;justify-content:space-between;align-items:center}
@@ -754,6 +756,30 @@ function abrirHoja(x){
 $('.add').onclick=()=>abrirHoja();
 $('.del').onclick=e=>{e.stopPropagation();const b=e.currentTarget;if(b.textContent==='Borrar'){b.textContent='¿Borrarlo?';return}const id=ed.x.id;dlg.close();quitar(id)};
 $('.close').onclick=()=>dlg.close();
+/* También se cierra con un clic por fuera (PC). Cuenta dónde empezó el clic, por si seleccionas la nota y sueltas afuera */
+let fuera=false,tira=null;
+dlg.addEventListener('pointerdown',e=>{fuera=e.target===dlg});
+dlg.addEventListener('click',e=>{if(fuera&&e.target===dlg&&e.detail<2){son('boton');dlg.close()}});
+/* Y deslizando hacia abajo (iPhone): la hoja sigue el dedo; si la bajas poco, vuelve a su sitio */
+const suelta=cierra=>{
+  const d=tira.d;tira=null;dlg.style.transform='';dlg.style.pointerEvents=cierra?'none':'';if(cierra)son('deslizar');
+  dlg.animate([{transform:`translateY(${d}px)`},{transform:cierra?'translateY(100%)':'none'}],{duration:CALMA?0:cierra?260:320,easing:cierra?'cubic-bezier(.3,.2,.6,1)':'cubic-bezier(.16,1,.3,1)'}).onfinish=()=>{if(cierra)dlg.close();dlg.style.pointerEvents='';if(!tira)dlg.classList.remove('tira')};
+};
+dlg.addEventListener('touchstart',e=>{
+  if(tira?.m)return suelta(false);const q=e.touches[0];
+  tira=e.touches.length>1||$('.sheet').scrollTop>0||e.target.type==='range'?null:{x:q.clientX,y:q.clientY,d:0,v:0,t:e.timeStamp};
+},{passive:true});
+dlg.addEventListener('touchmove',e=>{
+  if(!tira)return;const q=e.touches[0],dx=q.clientX-tira.x,dy=q.clientY-tira.y;
+  if(!tira.m){if(Math.hypot(dx,dy)<14)return;if(dy<=Math.abs(dx)){tira=null;return}tira.m=1;tira.y=q.clientY;dlg.classList.add('tira')}
+  if(e.cancelable)e.preventDefault();const d=Math.max(0,q.clientY-tira.y);
+  tira.v=(d-tira.d)/Math.max(1,e.timeStamp-tira.t);tira.d=d;tira.t=e.timeStamp;dlg.style.transform=`translateY(${d}px)`;
+},{passive:false});
+dlg.addEventListener('touchend',e=>{
+  if(!tira?.m){tira=null;return}if(e.cancelable)e.preventDefault(); // no oprime el botón donde empezó
+  const rapido=tira.v>.5&&e.timeStamp-tira.t<80;suelta(tira.d>130||rapido&&tira.d>40);
+});
+dlg.addEventListener('touchcancel',()=>{if(tira?.m)suelta(false);tira=null});
 $('.part').addEventListener('input',e=>{pct=+e.target.value;$('.part span').textContent=partTxt()});
 dlg.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const s=b.dataset;if(s.n)key(s.n);else if(s.k){kind=s.k;who=kind==='g'||!COMP()?0:1;show()}else if(s.c){cat=opc[s.c];show()}else if(s.w){who=s.w==='x'?'x':+s.w;show();$(`[data-w="${s.w}"]`).focus()}});
 dlg.addEventListener('keydown',e=>{
