@@ -622,9 +622,9 @@ const son=(()=>{
   /* [volumen, sonido] */
   const S={
     tecla:[2.1,(o,t)=>golpe(o,t,1750,.13,.028)],
-    boton:[2.5,(o,t)=>golpe(o,t,2300,.24,.05)],
+    boton:[1,(o,t)=>golpe(o,t,2300,.24,.05)],
     deslizar:[2.86,(o,t,l)=>carta(o,t,{lado:.5*(l||1)})],
-    menu:[.9,(o,t)=>{carta(o,t,{de:700,a:3200,g:.16});golpe(o,t+.17,2300,.16,.05)}],
+    menu:[.65,(o,t)=>{carta(o,t,{de:700,a:3200,g:.16});golpe(o,t+.17,2300,.16,.05)}],
     pila:[2.4,(o,t)=>cae(o,t,1.05,.24)],
     gasto:[1.41,(o,t)=>{cae(o,t,1,.32);cae(o,t+.13,.93,.2)}],
     entrada:[1.31,(o,t)=>{for(let i=0;i<7;i++)cae(o,t+i*.062,.86+i*.05,.15+i*.015)}],
